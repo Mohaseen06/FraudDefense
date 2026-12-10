@@ -134,3 +134,4 @@ Until that phase, the investigation endpoint returns an explicitly labelled mock
 Place manually downloaded CSV files under `data/` (for example, `fraudTrain.csv` and `fraudTest.csv`). The ML stage will inspect actual headers and provide a synthetic-data generator for development when the dataset is unavailable.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/api-contracts.md](docs/api-contracts.md).
+..
