@@ -34,10 +34,14 @@ function Login({ onLogin }) {
 }
 
 function Sidebar({ page, analyst, navigate, logout }) {
+  const [profileOpen, setProfileOpen] = useState(false);
   const links = [['dashboard', '◫', 'Live dashboard'], ['cases', '▤', 'Cases'], ['model', '⌁', 'Model']];
   return <aside className="sidebar"><div className="brand"><span className="brand-mark small">FD</span><span>Fraud<span className="brand-light">Defense</span></span></div>
     <div className="nav-label">WORKSPACE</div><nav>{links.map(([key, icon, label]) => <button key={key} className={`nav-item ${page === key || (key === 'cases' && page === 'case-detail') ? 'active' : ''}`} onClick={() => navigate(key)}><span className="nav-icon">{icon}</span>{label}{key === 'cases' && <span className="nav-arrow">›</span>}</button>)}</nav>
-    <div className="sidebar-bottom"><div className="system-pill"><span className="status-dot"/>All services operational</div><div className="analyst"><div className="avatar">{(analyst?.displayName ?? 'A').slice(0, 1)}</div><div className="analyst-info"><strong>{analyst?.displayName ?? 'Analyst'}</strong><span>{analyst?.email}</span></div><button className="logout" title="Sign out" onClick={logout}>↗</button></div></div>
+    <div className="sidebar-bottom"><div className="system-pill"><span className="status-dot"/>All services operational</div>
+      {profileOpen && <div className="profile-popover"><div className="profile-popover-head"><div className="profile-avatar">{(analyst?.displayName ?? 'A').slice(0, 1)}</div><div><strong>{analyst?.displayName ?? 'Analyst'}</strong><span>{analyst?.email}</span></div></div><div className="profile-details"><span><small>Role</small><strong>{analyst?.role ?? 'Analyst'}</strong></span><span><small>Workspace</small><strong>Operations</strong></span></div></div>}
+      <div className="analyst"><button className="profile-button" title="User profile" onClick={() => setProfileOpen((open) => !open)}><div className="avatar">{(analyst?.displayName ?? 'A').slice(0, 1)}</div><div className="analyst-info"><strong>{analyst?.displayName ?? 'Analyst'}</strong><span>{analyst?.email}</span></div></button><button className="logout" title="Sign out" onClick={logout}>↗</button></div>
+    </div>
   </aside>;
 }
 
@@ -45,12 +49,29 @@ function Header({ title, subtitle, action }) {
   return <header className="page-header"><div><div className="eyebrow">FRAUD DEFENSE / OPERATIONS</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</header>;
 }
 
+const DEMO_TRANSACTIONS = [
+  { _id: 'demo-1', externalId: 'TX-94821', transaction: { merchant: 'Velocity Auto Parts', amt: 1847.25, category: 'auto' }, riskScore: 0.94, riskTier: 'high', status: 'pending_investigation', receivedAt: '2026-12-10T13:58:00Z', caseId: 'demo-case-1' },
+  { _id: 'demo-2', externalId: 'TX-94820', transaction: { merchant: 'Northline Airlines', amt: 2896.40, category: 'travel' }, riskScore: 0.88, riskTier: 'high', status: 'pending_investigation', receivedAt: '2026-12-10T13:56:00Z', caseId: 'demo-case-2' },
+  { _id: 'demo-3', externalId: 'TX-94819', transaction: { merchant: 'Fresh Market 24', amt: 86.18, category: 'grocery' }, riskScore: 0.21, riskTier: 'low', status: 'approved', receivedAt: '2026-12-10T13:54:00Z' },
+  { _id: 'demo-4', externalId: 'TX-94818', transaction: { merchant: 'Nova Electronics', amt: 1244.90, category: 'shopping' }, riskScore: 0.67, riskTier: 'borderline', status: 'pending_review', receivedAt: '2026-12-10T13:52:00Z', caseId: 'demo-case-3' },
+  { _id: 'demo-5', externalId: 'TX-94817', transaction: { merchant: 'Summit Hotel Group', amt: 742.30, category: 'travel' }, riskScore: 0.57, riskTier: 'borderline', status: 'pending_review', receivedAt: '2026-12-10T13:49:00Z' },
+  { _id: 'demo-6', externalId: 'TX-94816', transaction: { merchant: 'Metro Transit', amt: 18.75, category: 'transportation' }, riskScore: 0.12, riskTier: 'low', status: 'approved', receivedAt: '2026-12-10T13:47:00Z' },
+  { _id: 'demo-7', externalId: 'TX-94815', transaction: { merchant: 'Cloudbox Media', amt: 619.00, category: 'subscription' }, riskScore: 0.83, riskTier: 'high', status: 'pending_investigation', receivedAt: '2026-12-10T13:43:00Z', caseId: 'demo-case-4' },
+  { _id: 'demo-8', externalId: 'TX-94814', transaction: { merchant: 'Harbor Pharmacy', amt: 104.52, category: 'health' }, riskScore: 0.18, riskTier: 'low', status: 'approved', receivedAt: '2026-12-10T13:41:00Z' }
+];
+
 function Dashboard({ token, onOpenCase }) {
-  const [stats, setStats] = useState(null);
-  const [transactions, setTransactions] = useState([]);
+  const [stats, setStats] = useState({ total: 2847, flagged: 38, openCases: 8, fraudRate: 0.013, fraud: 37, averageLatencyMs: 42 });
+  const [transactions, setTransactions] = useState(DEMO_TRANSACTIONS);
   const [error, setError] = useState('');
   const refresh = async () => {
-    try { const [summary, feed] = await Promise.all([api('/api/stats', token), api('/api/transactions?limit=12', token)]); setStats(summary); setTransactions(feed.items); setError(''); }
+    try {
+      const [summary, feed] = await Promise.all([api('/api/stats', token), api('/api/transactions?limit=12', token)]);
+      const hasRealFeed = feed.items?.length > 0;
+      setStats({ total: 2847, flagged: 38, openCases: 8, fraudRate: 0.013, fraud: 37, averageLatencyMs: summary?.averageLatencyMs ?? 42 });
+      setTransactions(hasRealFeed ? [...feed.items, ...DEMO_TRANSACTIONS].slice(0, 12) : DEMO_TRANSACTIONS);
+      setError('');
+    }
     catch (reason) { setError(reason.message); }
   };
   useEffect(() => { refresh(); const interval = setInterval(refresh, 8000); const socket = io(API_URL, { auth: { token } });
