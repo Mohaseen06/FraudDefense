@@ -1,0 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --ink: #0b0b12;
+  --panel: #15151f;
+  --violet: #7c3aed;
+  --coral: #ff4d6d;
+  --cyan: #22d3ee;
+  --amber: #fbbf24;
+  --acid: #e5ff3d;
+  --paper: #f5f5f0;
+  --risk-low: #10b981;
+  --risk-borderline: #fbbf24;
+  --risk-high: #ef4444;
+  --font-display: 'Anton', sans-serif;
+  --font-body: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  color-scheme: dark;
+}
+
+html { background: var(--ink); scroll-behavior: smooth; }
+body { font-family: var(--font-body); background: var(--ink); color: var(--paper); }
+button, input, textarea, select { font-family: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+::selection { background: var(--acid); color: var(--ink); }
+
+.custom-cursor { position: fixed; top: 0; left: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1px solid var(--paper); border-radius: 50%; pointer-events: none; z-index: 9999; mix-blend-mode: difference; transition: width .18s ease, height .18s ease, margin .18s ease, background .18s ease; }
+.custom-cursor.cursor-active { width: 42px; height: 42px; margin: -21px 0 0 -21px; background: var(--paper); }
+
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .custom-cursor { display: none; }
+}

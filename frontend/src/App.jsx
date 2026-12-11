@@ -1,6 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 import { API_URL, api } from './api.js';
+import './components/landing/landing.css';
+import './components/shared/app.css';
+
+const LandingPage = lazy(() => import('./components/landing/LandingPage.jsx').then((module) => ({ default: module.LandingPage })));
+const LiveDashboard = lazy(() => import('./components/live/LiveDashboard.jsx').then((module) => ({ default: module.LiveDashboard })));
+const Cases = lazy(() => import('./components/cases/Cases.jsx').then((module) => ({ default: module.Cases })));
+const CaseDetail = lazy(() => import('./components/cases/CaseDetail.jsx').then((module) => ({ default: module.CaseDetail })));
+const ModelPage = lazy(() => import('./components/model/ModelPage.jsx').then((module) => ({ default: module.ModelPage })));
+
+const demoMode = import.meta.env.VITE_DEMO_MODE === 'true';
+const demoSession = { token: 'demo-session', analyst: { displayName: 'Demo Analyst', email: 'analyst@demo.local', role: 'analyst' } };
 
 const money = (value) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value ?? 0));
 const shortDate = (value) => value ? new Date(value).toLocaleString() : '—';
@@ -108,7 +119,7 @@ function TransactionTable({ items, onOpenCase }) {
   return <div className="table-scroll"><table><thead><tr><th>TRANSACTION</th><th>AMOUNT</th><th>RISK SCORE</th><th>RISK TIER</th><th>STATUS</th><th>RECEIVED</th></tr></thead><tbody>{items.map((item) => <tr key={item._id} onClick={() => item.caseId && onOpenCase(item.caseId)} className={item.caseId ? 'clickable' : ''}><td><strong>{item.transaction?.merchant ?? 'Card transaction'}</strong><small>{item.externalId ?? String(item._id).slice(-8)}</small></td><td>{money(amountOf(item.transaction))}</td><td>{item.riskScore == null ? '—' : `${(item.riskScore * 100).toFixed(1)}%`}</td><td><RiskBadge tier={item.riskTier} /></td><td><span className="status-text">{(item.status ?? '').replaceAll('_', ' ')}</span></td><td className="date-cell">{shortDate(item.receivedAt)}</td></tr>)}</tbody></table></div>;
 }
 
-function Cases({ token, onOpenCase }) {
+function LegacyCases({ token, onOpenCase }) {
   const [status, setStatus] = useState(''); const [data, setData] = useState([]); const [error, setError] = useState('');
   useEffect(() => { api(`/api/cases?limit=100${status ? `&status=${status}` : ''}`, token).then((result) => { setData(result.items); setError(''); }).catch((reason) => setError(reason.message)); }, [token, status]);
   return <><Header title="Case review" subtitle="Investigate flagged transactions and record analyst decisions." action={<span className="case-total">{data.length} cases</span>} />
@@ -117,7 +128,7 @@ function Cases({ token, onOpenCase }) {
     </section></>;
 }
 
-function CaseDetail({ token, caseId, navigate }) {
+function LegacyCaseDetail({ token, caseId, navigate }) {
   const [item, setItem] = useState(null); const [error, setError] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const refresh = () => api(`/api/cases/${caseId}`, token).then(setItem).catch((reason) => setError(reason.message));
   useEffect(() => { setItem(null); setError(''); refresh(); }, [caseId, token]);
@@ -143,7 +154,7 @@ function CaseDetail({ token, caseId, navigate }) {
 
 function Detail({ label, value }) { return <div className="detail-field"><span>{label}</span><strong>{value || '—'}</strong></div>; }
 
-function ModelPage({ token }) {
+function LegacyModelPage({ token }) {
   const [metrics, setMetrics] = useState(null); const [error, setError] = useState('');
   useEffect(() => { api('/api/model-info', token).then(setMetrics).catch((reason) => setError(reason.message)); }, [token]);
   return <><Header title="Model performance" subtitle="Validation and holdout performance for the active fraud model."/>{error && <div className="error-box inline-error">{error}</div>}
@@ -173,7 +184,11 @@ function formatMetric(value) { return Number.isFinite(Number(value)) ? `${(Numbe
 function Empty({ text }) { return <div className="empty-state"><span>⌁</span><p>{text}</p></div>; }
 
 export default function App() {
-  const [session, setSession] = useState(() => { try { return JSON.parse(localStorage.getItem('fraud-defense-session')); } catch { return null; } });
+  const isPublicRoot = location.pathname === '/' && !new URLSearchParams(location.search).has('app');
+  const [session, setSession] = useState(() => {
+    if (demoMode) return demoSession;
+    try { return JSON.parse(localStorage.getItem('fraud-defense-session')); } catch { return null; }
+  });
   const [hash, setHash] = useState(location.hash || '#/dashboard');
   useEffect(() => { const onHash = () => setHash(location.hash || '#/dashboard'); window.addEventListener('hashchange', onHash); return () => window.removeEventListener('hashchange', onHash); }, []);
   const route = hash.replace(/^#\/?/, '').split('/');
@@ -182,11 +197,12 @@ export default function App() {
   function onLogin(result) { localStorage.setItem('fraud-defense-session', JSON.stringify(result)); setSession(result); location.hash = '#/dashboard'; }
   function logout() { localStorage.removeItem('fraud-defense-session'); setSession(null); }
   function navigate(target) { location.hash = `#/${target}`; }
+  if (isPublicRoot) return <Suspense fallback={<div className="route-loading">Loading experience…</div>}><LandingPage /></Suspense>;
   if (!session?.token) return <Login onLogin={onLogin}/>;
-  return <div className="app-shell"><Sidebar page={caseId ? 'case-detail' : page} analyst={session.analyst} navigate={navigate} logout={logout}/><main className="main-content">
-    {page === 'dashboard' && <Dashboard token={session.token} onOpenCase={(id) => navigate(`cases/${id}`)}/>}
+  return <div className="app-shell"><Sidebar page={caseId ? 'case-detail' : page} analyst={session.analyst} navigate={navigate} logout={logout}/><main className="main-content"><Suspense fallback={<div className="route-loading">Loading workspace…</div>}>
+    {page === 'dashboard' && <LiveDashboard token={session.token} onOpenCase={(id) => navigate(`cases/${id}`)}/>}
     {page === 'cases' && (caseId ? <CaseDetail token={session.token} caseId={caseId} navigate={navigate}/> : <Cases token={session.token} onOpenCase={(id) => navigate(`cases/${id}`)}/>)}
     {page === 'model' && <ModelPage token={session.token}/>}
     {!['dashboard', 'cases', 'model'].includes(page) && <><Header title="Page not found" subtitle="Choose a page from the workspace navigation."/><button className="button button-primary" onClick={() => navigate('dashboard')}>Go to dashboard</button></>}
-  </main></div>;
+  </Suspense></main></div>;
 }

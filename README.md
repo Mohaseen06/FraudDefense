@@ -84,9 +84,9 @@ python simulator/replay.py --rate 2 --speed 1 --fraud-oversample 4 --limit 200 -
 
 The simulator uses Python's standard library and posts each row to the authenticated ingest endpoint. Increase `--speed` to replay faster; `--fraud-oversample` repeats each labeled fraud row for a more visible demo.
 
-## Frontend (Stage 5)
+## Frontend
 
-In another terminal, install the frontend packages and start Vite:
+The frontend has a public story page at `/` and the authenticated workspace at `/?app=1#/dashboard`. The workspace includes live dashboard, cases, case detail, and model performance views.
 
 ```sh
 cd frontend
@@ -94,7 +94,25 @@ npm install
 npm run dev
 ```
 
-The Vite app runs at `http://127.0.0.1:5173`. Set `VITE_API_URL` in `frontend/.env` if the backend uses a different address. The dashboard needs a trained ML model and the backend, while case investigation trace remains a placeholder supplied by the stub contract.
+The Vite app runs at `http://127.0.0.1:5173`. Set `VITE_API_URL` in `frontend/.env` if the backend uses a different address.
+
+For a backend-free static demo, run:
+
+```sh
+cd frontend
+VITE_DEMO_MODE=true npm run dev
+```
+
+On Windows PowerShell, use `$env:VITE_DEMO_MODE='true'; npm run dev`. Demo mode uses an in-browser transaction stream and documented model metrics, so the public landing page and all authenticated views remain interactive without MongoDB, the ML service, or the backend.
+
+The interface uses Framer Motion for transitions and Lenis for smooth scrolling. It respects `prefers-reduced-motion`, disables the custom cursor on touch devices, caps live feed updates, and cleans up animation frames and listeners on unmount.
+
+### Screenshots
+
+- Landing page: `docs/screenshots/landing.png`
+- Live dashboard: `docs/screenshots/dashboard.png`
+- Case detail: `docs/screenshots/case-detail.png`
+- Model performance: `docs/screenshots/model.png`
 
 ## Investigation stub
 
